@@ -1,4 +1,4 @@
-// 展示情境:把一個營業夜快轉。所有客人、天氣、湯量與五週燈記都是模擬,規則與正式版是同一份。
+// 展示情境:把一個營業夜快轉。所有客人、天氣、湯量與五週紀錄都是模擬,規則與正式版是同一份。
 import { newNight, reduce } from '../engine/lamps.js';
 import { createRng } from '../engine/learn.js';
 import { CANDIDATES, SHOP, T, fmt } from '../engine/shop.js';
@@ -24,20 +24,20 @@ export function fakeHistory() {
 const fresh = () => newNight({ date: DATE, now: T(16, 30), sim: true, seed: 4, history: fakeHistory(), weather: { rain: true, temp: 15, text: '小雨 15°C' }, broths: { herbal: 9, mongol: 8, spicy: 7 } });
 
 const wish = (id, text) => (s) => ({ type: 'wish', id, text, cond: parseRules(text, s.now), line: null, by: '規則', sim: true });
-const LINE = { a: '先坐下，湯馬上滾。', b: '牠也有位子坐。', c: '一人一半，不用猜拳。' };
+const LINE = { a: '先坐下，湯馬上就好。', b: '已備註會帶寵物。', c: '兩種湯，各半鍋。' };
 
 // 每一拍:時間、誰的畫面、字幕、動作
 export const BEATS = [
-  { t: T(16, 30), chip: '16:30 提案', who: 'boss', cap: ['開店前，想好三盞燈', '每盞燈替一種人留。今晚點哪一鍋，老闆決定。'], do: [{ type: 'propose' }], hold: 6500 },
-  { t: T(16, 52), chip: '點亮一鍋', who: 'boss', cap: ['湯亮了，門口就有話說', '燈牌換了字，LINE 回覆和限時動態也寫好了。'], do: [(s) => ({ type: 'light', id: (s.ideas.find((l) => ['late', 'last'].includes(l.slot) && l.seat === 'bar') ?? s.ideas[0]).id })], hold: 6000 },
-  { t: T(21, 5), chip: '21:05 一句話', who: 'boss', cap: ['忙的時候，說一句就好', '「麻辣剩兩鍋」，門口的字馬上跟著換。'], say: ['麻辣剩兩鍋', { intent: 'broth', broth: 'spicy', left: 2, by: '規則' }], hold: 6000 },
-  { t: T(21, 24), chip: '客人許燈', who: 'guest', cap: ['客人先說，店家再留', '不用填表，一句話就留到位子。'], ask: ['a', '剛下班，一個人，十點到，不要辣'], hold: 7500 },
-  { t: T(22, 1), chip: '22:00 游到了', who: 'boss', cap: ['說出暗號，湯就上桌', '「花椒」到了。老闆按一下，吧台那個位子就是他的。'], do: [(s) => ({ type: 'arrive', id: s.slips.find((x) => x.wishId === 'a')?.id })], hold: 5500 },
-  { t: T(22, 18), chip: '沒有燈的人', who: 'guest', cap: ['沒有燈，也先說給老闆聽', '兩組人都問十一點前後，還沒有一盞燈對得上。'], do: [wish('b', '一個人，十點五十到，帶狗')], ask: ['c', '我跟朋友，一個吃辣一個不吃，十一點十分到'], hold: 7500 },
-  { t: T(22, 27), chip: '湊成一盞', who: 'boss', cap: ['兩組客人，湊成一盞燈', '老闆一點亮，他們同時收到暗號。'], do: [(s) => ({ type: 'light', id: s.ideas.find((l) => l.source === 'wish')?.id })], hold: 7000 },
-  { t: T(22, 52), chip: '有人沒來', who: 'boss', cap: ['等十分鐘，就放回去', '帶狗的客人到了。另一組沒出現，位子還給現場的人。'], do: [(s) => ({ type: 'arrive', id: s.slips.find((x) => x.wishId === 'b')?.id })], hold: 5500 },
-  { t: T(23, 24), who: 'guest', cap: ['等十分鐘，就放回去', '帶狗的客人到了。另一組沒出現，位子還給現場的人。'], do: [], hold: 4500 },
-  { t: T(1), chip: '01:00 收燈', who: 'boss', cap: ['收燈，看今晚誰來了', '明天該多留哪一盞，燈會記得。'], do: [{ type: 'closeNight' }], hold: 9000 },
+  { t: T(16, 30), chip: '16:30 提案', who: 'boss', cap: ['開店前，先有三個提案', '每盞燈為一種客人留位。今晚點哪一鍋，由老闆決定。'], do: [{ type: 'propose' }], hold: 6500 },
+  { t: T(16, 52), chip: '點亮一鍋', who: 'boss', cap: ['湯亮了，燈牌也換了字', 'LINE 回覆和限時動態的草稿也寫好了。'], do: [(s) => ({ type: 'light', id: (s.ideas.find((l) => ['late', 'last'].includes(l.slot) && l.seat === 'bar') ?? s.ideas[0]).id })], hold: 6000 },
+  { t: T(21, 5), chip: '21:05 改湯量', who: 'boss', cap: ['忙的時候，說一句就好', '輸入「麻辣剩兩鍋」，門口燈牌立刻更新。'], say: ['麻辣剩兩鍋', { intent: 'broth', broth: 'spicy', left: 2, by: '規則' }], hold: 6000 },
+  { t: T(21, 24), chip: '客人留位', who: 'guest', cap: ['客人說一句，店家留個位', '輸入一句話，確認人數和時間就送出。'], ask: ['a', '剛下班，一個人，十點到，不要辣'], hold: 7500 },
+  { t: T(22, 1), chip: '22:01 到店', who: 'boss', cap: ['說出暗號，就能入座', '客人說「花椒」，老闆按「到了」，吧台的位子就交給他。'], do: [(s) => ({ type: 'arrive', id: s.slips.find((x) => x.wishId === 'a')?.id })], hold: 5500 },
+  { t: T(22, 18), chip: '還沒點燈', who: 'guest', cap: ['還沒點燈，也能先問老闆', '兩組客人都想在十一點前後來，目前還沒有開放留位。'], do: [wish('b', '一個人，十點五十到，帶狗')], ask: ['c', '我跟朋友，一個吃辣一個不吃，十一點十分到'], hold: 7500 },
+  { t: T(22, 27), chip: '湊成一盞', who: 'boss', cap: ['兩組客人，湊成一盞燈', '老闆點亮後，兩組同時收到暗號。'], do: [(s) => ({ type: 'light', id: s.ideas.find((l) => l.source === 'wish')?.id })], hold: 7000 },
+  { t: T(22, 52), chip: '保留與釋出', who: 'boss', cap: ['帶狗的客人到了', '另一組約好 23:10 到，位子保留到 23:20。'], do: [(s) => ({ type: 'arrive', id: s.slips.find((x) => x.wishId === 'b')?.id })], hold: 5500 },
+  { t: T(23, 24), who: 'guest', cap: ['保留十分鐘，逾時釋出', '另一組沒有出現，位子開放現場入座。'], do: [], hold: 4500 },
+  { t: T(1), chip: '01:00 收燈', who: 'boss', cap: ['收燈，看今晚的結果', '到店紀錄會更新估計，供下次提案參考。'], do: [{ type: 'closeNight' }], hold: 9000 },
 ];
 
 export function director(store, ui) {

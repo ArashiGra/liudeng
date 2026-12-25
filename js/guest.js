@@ -5,20 +5,20 @@ import { esc, put, pot, potName, onAct, copyText, seatText, span } from './ui.js
 const SAY = ['剛下班，一個人，半小時後到', '兩個人，一個吃辣一個不吃', '帶狗散步路過，可以進去嗎'];
 const SPICY = { '': '辣度都可以', no: '不要辣', mild: '小辣', yes: '要辣', mixed: '辣和不辣各半' };
 const WHY = {
-  closed: ['今天沒開', '週三公休，其他日子 17:00 開。'],
-  early: ['還沒開門', '17:00 開門，那之後都可以。'],
-  late: ['太晚了，湯來不及滾', `最晚 ${fmt(SHOP.lastArrive)} 到店，明天可以早一點。`],
-  soup: ['今天的湯賣完了', '湯一天只熬一次，明天 17:00 再來。'],
-  time: ['幾點會到？', '選一個大概的時間就好。'],
-  big: ['五位以上要併桌', `店裡只有兩張四人桌，請直接打 ${SHOP.phone} 找老闆安排。`],
-  later: ['記下了', '開店那天會先看這些話，再決定點哪一盞燈。你要來時再許一次，會替你留位子。'],
+  closed: ['目前沒有營業', '平常 17:00 開門，週三公休。'],
+  early: ['還沒開門', '17:00 開門，之後的時間都可以留位。'],
+  late: ['超過最晚到店時間', `最晚 ${fmt(SHOP.lastArrive)} 到店，請改選早一點的時間。`],
+  soup: ['湯底份量不足', '這次無法安排，請改選口味或直接洽詢店家。'],
+  time: ['請選擇到店時間', '選大概的時間就可以。'],
+  big: ['五位以上請洽詢店家', '線上無法安排，請直接向店家詢問座位。'],
+  later: ['已先記下', '這次沒有保留位子，請在用餐當天再傳一次。'],
 };
 
 export function mountGuest(el, store) {
   el.innerHTML = `<div class="guest"><div class="g-top"><div class="g-pot"></div><p class="g-sign"></p></div>
-    <div class="g-ask"><h2>今晚怎麼了？</h2><p class="g-status"></p>
-      <form class="g-form"><label class="vh" for="g-text">說一句你今晚的狀況</label><textarea id="g-text" rows="2" maxlength="120" placeholder="剛下班，一個人，十點半到，不要辣"></textarea><button class="btn" type="submit">許燈</button></form>
-      <div class="g-say"><p>也可以從這裡開始</p>${SAY.map((x) => `<button type="button" data-act="say" data-id="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+    <div class="g-ask"><h2>今晚幾點來？</h2><p class="g-status"></p>
+      <form class="g-form"><label class="vh" for="g-text">說明人數、時間和口味</label><textarea id="g-text" rows="2" maxlength="120" placeholder="剛下班，一個人，十點半到，不要辣"></textarea><button class="btn" type="submit">請店家留位</button></form>
+      <div class="g-say"><p>也可以直接點選</p>${SAY.map((x) => `<button type="button" data-act="say" data-id="${esc(x)}">${esc(x)}</button>`).join('')}</div>${store.mode === 'demo' ? '<p class="hint demo">示範畫面，不會向川魚堂送出留位。</p>' : ''}
     </div><div class="g-card" aria-live="polite"></div></div>`;
   const $ = (q) => el.querySelector(q); const text = $('#g-text'); const ask = $('.g-ask'); const card = $('.g-card');
   let step = 'ask'; let draft = null; let busy = false; let note = '';
@@ -29,29 +29,29 @@ export function mountGuest(el, store) {
   function check() {
     const c = draft.cond; const at = nearest(c.first); const list = times(); if (at !== '' && !list.includes(at)) { list.push(at); list.sort((a, b) => a - b); }
     const later = c.day !== 'tonight';
-    return `<div class="slip check"><h3>${later ? '這是別天的事' : '這樣對嗎？'}</h3>
+    return `<div class="slip check"><h3>${later ? '這是其他日期' : '這樣對嗎？'}</h3>
       <p class="quote">「${esc(draft.text)}」</p>
       ${later ? '' : `<div class="picks">
       <label>幾位<select id="g-party">${[1, 2, 3, 4, 5].map((n) => `<option value="${n}"${n === Math.min(5, c.party ?? 1) ? ' selected' : ''}>${n === 5 ? '5 位以上' : `${n} 位`}</option>`).join('')}</select></label>
       <label>${c.last && c.last !== c.first ? '第一個人到' : '幾點到'}<select id="g-first"><option value="">選時間</option>${list.map((t) => `<option value="${fmt(t)}"${t === at ? ' selected' : ''}>${fmt(t)}</option>`).join('')}</select></label>
-      <label>湯<select id="g-spicy">${Object.entries(SPICY).map(([k, v]) => `<option value="${k}"${k === (c.spicy ?? '') ? ' selected' : ''}>${v}</option>`).join('')}</select></label></div>`}
-      <p class="hint">${[c.last && c.last !== c.first ? `你先到先坐，朋友 ${esc(c.last)} 到也沒關係` : '', c.leaveBy ? `${esc(c.leaveBy)} 前要走，會提醒店裡` : '', c.pet ? '會帶毛小孩' : '', c.party == null && !later ? '你沒說幾位，先當一位' : ''].filter(Boolean).join('。') || '不對就直接改。'}</p>
-      <div class="row"><button class="btn" data-act="send">${later ? '先記下' : '替我留燈'}</button><button class="btn line" data-act="back">重說</button></div></div>`;
+      <label>口味<select id="g-spicy">${Object.entries(SPICY).map(([k, v]) => `<option value="${k}"${k === (c.spicy ?? '') ? ' selected' : ''}>${v}</option>`).join('')}</select></label></div>`}
+      <p class="hint">${[c.last && c.last !== c.first ? `已備註朋友 ${esc(c.last)} 到` : '', c.leaveBy ? `${esc(c.leaveBy)} 前離開，會提醒店家` : '', c.pet ? '已備註會帶寵物' : '', c.party == null && !later ? '沒有提到人數，先以 1 位計算' : ''].filter(Boolean).join('。') || '有誤可以直接修改。'}</p>
+      <div class="row"><button class="btn" data-act="send">${later ? '先登記' : '送出留位'}</button><button class="btn line" data-act="back">重新輸入</button></div></div>`;
   }
 
   function slipCard(x, s) {
     const wait = Math.max(0, x.at - s.now); const way = 1 - Math.min(1, wait / Math.max(20, x.at - x.issued));
-    if (x.status === 'void') return `<div class="slip"><h3>先別出門</h3><p>抱歉，${esc(x.why)}，這個位子留不住了。改天再替你留一盞。</p><div class="row"><button class="btn" data-act="again">改別的時間</button></div></div>`;
-    if (x.status === 'gone') return `<div class="slip"><h3>燈先熄了</h3><p>我們等到 ${fmt(x.holdTo)}，位子已經放給別人。還是可以直接過來，有空位就坐。</p><div class="row"><button class="btn" data-act="again">再許一次</button></div></div>`;
-    if (x.status === 'cancel') return '<div class="slip"><h3>取消了</h3><p>謝謝你先說一聲，位子已經放回去。</p><div class="row"><button class="btn" data-act="again">再許一次</button></div></div>';
-    if (x.status === 'here') return `<div class="slip"><h3>坐吧，<br>湯來了</h3><p class="hand">${esc(potName(x.broth))}</p><p>${esc(BROTHS[x.broth[0]].taste)}。喝完可以加湯。</p></div>`;
+    if (x.status === 'void') return `<div class="slip"><h3>這次無法保留</h3><p>抱歉，${esc(x.why)}，原本的留位已取消。若已在路上，請先向店家確認。</p><div class="row"><button class="btn" data-act="again">改選時間</button></div></div>`;
+    if (x.status === 'gone') return `<div class="slip"><h3>已過保留時間</h3><p>位子保留到 ${fmt(x.holdTo)}，現已開放現場入座。仍可直接到店，有空位就能坐。</p><div class="row"><button class="btn" data-act="again">重新留位</button></div></div>`;
+    if (x.status === 'cancel') return '<div class="slip"><h3>已取消</h3><p>謝謝你提前告知，位子已經釋出。</p><div class="row"><button class="btn" data-act="again">重新留位</button></div></div>';
+    if (x.status === 'here') return `<div class="slip"><h3>請坐，<br>湯來了</h3><p class="hand">${esc(potName(x.broth))}</p><p>${esc(BROTHS[x.broth[0]].taste)}。</p></div>`;
     return `<div class="slip ticket">
-      <p class="t-say">到店說</p><strong class="code">${esc(x.code)}</strong><p class="hand">${esc(x.line || '湯在火上，路上小心。')}</p>
-      <div class="path" style="--k:${way.toFixed(3)}"><i></i><span>${wait ? `還有 ${wait} 分` : '到門口了嗎'}</span></div>
-      <dl><div><dt>到店</dt><dd>${fmt(x.at)}</dd></div><div><dt>留到</dt><dd>${fmt(x.holdTo)}</dd></div><div><dt>位子</dt><dd>${x.seat === 'bar' ? '吧台' : '四人桌'} ${x.party} 位</dd></div></dl>
-      <p class="soup">${esc(potName(x.broth))}</p>${x.last > x.at ? '<p class="hint">第一個人到就先坐，不用等到齊。</p>' : ''}${x.knock ? '<p class="knock">跟老闆說這個暗號，就帶你入座。</p>' : ''}
-      <div class="row">${x.knock ? '' : '<button class="btn" data-act="here">我到了</button>'}<button class="btn line" data-act="share">傳給朋友</button><button class="btn line" data-act="cancel">不去了</button></div>
-      <details ${wait < 20 ? 'open' : ''}><summary>最後 300 公尺怎麼走</summary><ol>${ROUTE.map((r) => `<li>${esc(r)}</li>`).join('')}</ol><p class="hint">Google 地圖可能帶你走進另一條巷子，認這盞燈就對了。</p></details></div>`;
+      <p class="t-say">到店請說</p><strong class="code">${esc(x.code)}</strong><p class="hand">${esc(x.line || '湯在火上，路上小心。')}</p>
+      <div class="path" style="--k:${way.toFixed(3)}"><i></i><span>${wait ? `還有 ${wait} 分` : '已到預計時間'}</span></div>
+      <dl><div><dt>到店</dt><dd>${fmt(x.at)}</dd></div><div><dt>保留到</dt><dd>${fmt(x.holdTo)}</dd></div><div><dt>位子</dt><dd>${x.seat === 'bar' ? '吧台' : '四人桌'} ${x.party} 位</dd></div></dl>
+      <p class="soup">${esc(potName(x.broth))}</p>${x.last > x.at ? '<p class="hint">已備註同行的人會晚到。</p>' : ''}${x.knock ? '<p class="knock">已通知老闆你到了，請說出暗號。</p>' : ''}
+      <div class="row">${x.knock ? '' : '<button class="btn" data-act="here">我到了</button>'}<button class="btn line" data-act="share">傳給朋友</button><button class="btn line" data-act="cancel">取消留位</button></div>
+      <details ${wait < 20 ? 'open' : ''}><summary>最後 300 公尺怎麼走</summary><ol>${ROUTE.map((r) => `<li>${esc(r)}</li>`).join('')}</ol><p class="hint">地圖有時會導到另一條巷子，請對照門牌：${SHOP.address}。</p></details></div>`;
   }
 
   function draw() {
@@ -60,12 +60,12 @@ export function mountGuest(el, store) {
     const top = s.lamps.find((l) => l.status === 'lit'); const mineOn = slip && ['coming', 'here'].includes(slip.status); const dark = face.kind === 'off' || slip?.status === 'gone' || slip?.status === 'void';
     put($('.g-pot'), pot(mineOn ? slip.broth : [top?.broth ?? 'mongol'], { on: mineOn || (Boolean(top) && !dark) })); put($('.g-sign'), esc(face.big.join('，')));
     const lit = s.lamps.filter((l) => l.status === 'lit' && (l.taken ?? l.claimed) < l.places);
-    put($('.g-status'), !s.open || s.now >= s.close ? esc(`${face.big.join(',')}。${face.small}。`) : s.full ? '店裡現在坐滿。說一句，有位子就回你。'
-      : lit.length ? `現在亮著 ${lit.length} 盞燈。${lit.map((l) => `<b>${span(l)}</b> ${seatText(l)}`).join(',')}` : '說一句就好，我們替你問老闆。不留位子直接來也可以。');
+    put($('.g-status'), !s.open || s.now >= s.close ? esc(`${face.big.join(',')}。${face.small}。`) : s.full ? '目前客滿。傳一句話，有位子會在這裡通知你。'
+      : lit.length ? `可留位時段：${lit.map((l) => `<b>${span(l)}</b> ${seatText(l)}`).join(',')}` : '傳一句話，我們替你詢問老闆。不留位也可以直接到店。');
     if (offline !== store.offline) { offline = store.offline; }
-    const showing = step === 'check' && draft ? check() : me && step !== 'ask' ? (slip ? slipCard(slip, s) : me.status === 'waiting' ? `<div class="slip"><h3>正在幫你問老闆</h3><p class="quote">「${esc(me.text)}」</p><p>今晚還沒有這個時段的燈。老闆一點亮，這裡就會出現你的暗號。急的話直接過來，有空位就坐。</p><div class="row"><button class="btn line" data-act="again">改一下</button></div></div>`
-      : me.status === 'missed' ? '<div class="slip"><h3>這次沒趕上</h3><p>老闆在忙，沒來得及點燈。直接過來也可以，有空位就坐。</p><div class="row"><button class="btn" data-act="again">再許一次</button></div></div>'
-        : `<div class="slip"><h3>${WHY[me.why]?.[0] ?? '這次留不了'}</h3><p>${WHY[me.why]?.[1] ?? '換個時間再試一次。'}</p><div class="row"><button class="btn" data-act="again">再許一次</button></div></div>`) : note ? `<p class="oops">${esc(note)}</p>` : '';
+    const showing = step === 'check' && draft ? check() : me && step !== 'ask' ? (slip ? slipCard(slip, s) : me.status === 'waiting' ? `<div class="slip"><h3>正在詢問老闆</h3><p class="quote">「${esc(me.text)}」</p><p>老闆確認後，這裡會出現暗號。收到暗號才算留位成功。</p><div class="row"><button class="btn line" data-act="again">修改</button></div></div>`
+      : me.status === 'missed' ? '<div class="slip"><h3>這次未能安排位子</h3><p>可以改選其他時間，或直接到店詢問。</p><div class="row"><button class="btn" data-act="again">重新留位</button></div></div>'
+        : `<div class="slip"><h3>${WHY[me.why]?.[0] ?? '這次無法留位'}</h3><p>${WHY[me.why]?.[1] ?? '換個時間再試一次。'}</p><div class="row"><button class="btn" data-act="again">重新留位</button></div></div>`) : note ? `<p class="oops">${esc(note)}</p>` : '';
     if (step !== 'check' || !card.querySelector('.check')) put(card, showing);
     ask.hidden = Boolean(showing) && !note;
     el.firstChild.classList.toggle('mine', Boolean(mineOn) && step !== 'ask');
@@ -73,16 +73,16 @@ export function mountGuest(el, store) {
   let offline;
 
   async function understand(t, given) {
-    if (!t.trim() || busy) return; busy = true; note = ''; const b = $('.g-form button'); b.textContent = '聽你說…'; b.disabled = true;
-    try { const r = given ?? await store.ai.wish({ text: t.trim(), now: store.state.now }); draft = { text: t.trim(), ...r }; step = 'check'; put(card, ''); } catch (e) { note = `${e.message}。先直接來，或打 ${SHOP.phone}。`; }
-    b.textContent = '許燈'; b.disabled = false; busy = false; draw();
+    if (!t.trim() || busy) return; busy = true; note = ''; const b = $('.g-form button'); b.textContent = '讀取中…'; b.disabled = true;
+    try { const r = given ?? await store.ai.wish({ text: t.trim(), now: store.state.now }); draft = { text: t.trim(), ...r }; step = 'check'; put(card, ''); } catch (e) { note = `${e.message}。請稍後再試，或直接洽詢店家。`; }
+    b.textContent = '請店家留位'; b.disabled = false; busy = false; draw();
   }
   let sending = false;
   async function send() {
     if (!draft || sending) return; const c = { ...draft.cond };
-    if (c.day === 'tonight') { const f = $('#g-first')?.value; if (!f) { $('#g-first')?.focus(); $('.check .hint').textContent = '選一下幾點會到，我們才知道位子留到什麼時候。'; return; } const shift = c.last && c.first ? toMin(c.last) - toMin(c.first) : 0; c.party = Number($('#g-party').value); c.first = f; c.last = fmt(toMin(f) + shift); c.spicy = $('#g-spicy').value || null; if (c.party >= 3) c.seat = 'table'; else if (c.seat === 'table' && c.party < 2) c.seat = null; }
+    if (c.day === 'tonight') { const f = $('#g-first')?.value; if (!f) { $('#g-first')?.focus(); $('.check .hint').textContent = '請選擇到店時間，才能安排保留時段。'; return; } const shift = c.last && c.first ? toMin(c.last) - toMin(c.first) : 0; c.party = Number($('#g-party').value); c.first = f; c.last = fmt(toMin(f) + shift); c.spicy = $('#g-spicy').value || null; if (c.party >= 3) c.seat = 'table'; else if (c.seat === 'table' && c.party < 2) c.seat = null; }
     sending = true; draft.key ??= crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}-${Math.random()}`; const b = card.querySelector('[data-act=send]'); if (b) { b.disabled = true; b.textContent = '留位中…'; }
-    try { await store.act({ type: 'wish', key: draft.key, text: draft.text, cond: c, line: draft.line, by: draft.by, ...(draft.sim ? { sim: true, id: draft.id } : {}) }); step = 'slip'; draft = null; text.value = ''; } catch (e) { if (b) { b.disabled = false; b.textContent = '再送一次'; } const h = card.querySelector('.check .hint'); if (h) h.textContent = `${e.message}再按一次就好，不會重複留位。`; } sending = false; draw();
+    try { await store.act({ type: 'wish', key: draft.key, text: draft.text, cond: c, line: draft.line, by: draft.by, ...(draft.sim ? { sim: true, id: draft.id } : {}) }); step = 'slip'; draft = null; text.value = ''; } catch (e) { if (b) { b.disabled = false; b.textContent = '重新送出'; } const h = card.querySelector('.check .hint'); if (h) h.textContent = `${e.message}請再按一次，不會重複留位。`; } sending = false; draw();
   }
   $('.g-form').addEventListener('submit', (e) => { e.preventDefault(); store.touch?.(); understand(text.value); });
   text.addEventListener('focus', () => store.touch?.());

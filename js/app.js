@@ -40,7 +40,7 @@ function stage() {
     boss, guest,
     playing(on, end) { btn.textContent = on ? '暫停' : end ? '再看一次' : '播放這一晚'; btn.setAttribute('aria-pressed', String(on)); document.body.classList.toggle('playing', on); },
     beat(k) { const b = BEATS[k]; put($('#cap'), `<h2>${esc(b.cap[0])}</h2><p>${esc(b.cap[1])}</p>`); let at = 0; BEATS.forEach((x, i) => { if (x.chip && i <= k) at = i; }); chips.querySelectorAll('button').forEach((x) => { const on = Number(x.dataset.k) === at; x.setAttribute('aria-current', String(on)); if (on && !calm) x.parentElement.parentElement.scrollTo({ left: x.offsetLeft - 60, behavior: 'smooth' }); }); pane(b.who); },
-    taken() { put($('#cap'), '<h2>換你了</h2><p>說一句今晚的狀況，或點亮一鍋湯。</p>'); },
+    taken() { put($('#cap'), '<h2>換你了</h2><p>傳一句話留位，或點亮一鍋湯。</p>'); },
   });
   btn.onclick = () => show.toggle(); chips.onclick = (e) => { const b = e.target.closest('button'); if (b) show.jump(Number(b.dataset.k)); };
   $('#skip').onclick = () => { store.touch(); show.clock(10); };
@@ -62,7 +62,7 @@ function scene() {
   const go = s.slips.filter((x) => x.status === 'coming').slice(0, 4);
   for (const [id, code] of were) if (!go.some((x) => x.id === id)) { water.finish(id, s.slips.find((x) => x.id === id)?.status === 'here' ? 'home' : 'lost'); were.delete(id); void code; }
   go.forEach((x) => were.set(x.id, x.code)); const left = (x) => Math.max(0, x.at - s.now);
-  water.setGuests([...go.map((x) => ({ id: x.id, pot: x.lampId, label: `${x.code}　${left(x) > 90 ? fmt(x.at) : left(x) ? `${left(x)} 分` : '到門口'}`, k: 1 - Math.min(1, left(x) / Math.max(20, x.at - x.issued)) })), ...[...water.guests.values()].filter((g) => g.end)]);
+  water.setGuests([...go.map((x) => ({ id: x.id, pot: x.lampId, label: `${x.code}　${left(x) > 90 ? fmt(x.at) : left(x) ? `${left(x)} 分` : '已到時間'}`, k: 1 - Math.min(1, left(x) / Math.max(20, x.at - x.issued)) })), ...[...water.guests.values()].filter((g) => g.end)]);
   requestAnimationFrame(keepOut); if (calm) water.once();
 }
 function tags(w) {
@@ -74,7 +74,7 @@ store.on(scene);
 function route() {
   const h = location.hash.slice(1); off?.(); off = null; const solo = ['boss', 'guest', 'door'].includes(h) ? h : store.mode === 'server' && !h ? 'guest' : null;
   document.body.dataset.view = solo ?? 'page'; page.hidden = Boolean(solo); view.hidden = !solo; view.innerHTML = '';
-  if (solo) { if (store.mode === 'demo' && !show) stage(); const m = { boss: mountBoss, guest: mountGuest, door: mountDoor }[solo](view, store); off = m.off ?? m; scrollTo(0, 0); if (store.mode === 'demo') view.insertAdjacentHTML(solo === 'door' ? 'beforeend' : 'afterbegin', '<a class="back" href="#top">回作品頁</a>'); } else { stage(); if (h) document.getElementById(h)?.scrollIntoView(); }
+  if (solo) { if (store.mode === 'demo' && !show) stage(); const m = { boss: mountBoss, guest: mountGuest, door: mountDoor }[solo](view, store); off = m.off ?? m; scrollTo(0, 0); if (store.mode === 'demo') view.insertAdjacentHTML(solo === 'door' ? 'beforeend' : 'afterbegin', '<a class="back" href="#top">示範畫面，回作品頁</a>'); } else { stage(); if (h) document.getElementById(h)?.scrollIntoView(); }
 }
 addEventListener('hashchange', route); route(); scene();
 document.body.classList.add('ready');

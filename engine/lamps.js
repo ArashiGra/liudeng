@@ -32,12 +32,12 @@ export function newNight({ date, now = SHOP.open - 30, weather = null, history =
 /* ── 提案 ─────────────────────────────────────────── */
 function reason(c, s) {
   const bits = [];
-  if (s.weather?.rain && ['offwork', 'lasttrain', 'souponly'].includes(c.who)) bits.push('外面在下雨');
+  if (s.weather?.rain && ['offwork', 'lasttrain', 'souponly'].includes(c.who)) bits.push('正在下雨');
   if (s.weather?.temp != null && s.weather.temp <= 17) bits.push(`${s.weather.temp}°C`);
   if (c.slot === 'last') bits.push('離末班車還有一段時間');
-  if (c.slot === 'late') bits.push('同路的涮涮鍋 22:00 就收了');
+  if (c.slot === 'late') bits.push('附近仍營業的店變少');
   if (c.slot === 'dusk') bits.push('剛開店，桌子還空著');
-  if (c.slot === 'deep') bits.push('這條路上還亮著的店不多');
+  if (c.slot === 'deep') bits.push('這條路上仍營業的店不多');
   return bits.join('，');
 }
 
@@ -70,7 +70,7 @@ function propose(s) {
   if (s.nights < 1) { // 第一晚沒有任何紀錄：固定情境，不假裝有推論
     const first = [['offwork', 'late'], ['lasttrain', 'last'], ['nightshift', 'deep']].find(([, k]) => SLOTS[k].to - s.now > 30);
     if (!first) { s.ideas = []; return; }
-    const l = buildLamp(s, { who: first[0], slot: first[1], broth: 'mongol' }, { role: '起手式', why: '第一週固定用這盞開始，先看有沒有人看到' });
+    const l = buildLamp(s, { who: first[0], slot: first[1], broth: 'mongol' }, { role: '起手式', why: '第一週固定從這盞開始，先確認有多少人看到' });
     l.conf = { label: '還在猜', sentence: '還沒有任何紀錄，先試再說。' };
     s.ideas = [l]; return;
   }
@@ -85,7 +85,7 @@ function propose(s) {
   }).sort((a, b) => (b.conf.n - a.conf.n));
 }
 
-/* ── 許燈與配燈 ───────────────────────────────────── */
+/* ── 詢問與配燈 ───────────────────────────────────── */
 const active = (l, s) => l.taken ?? s.slips.filter((x) => x.lampId === l.id && x.status !== 'gone' && x.status !== 'cancel').length;
 const overlap = (a, b) => a.holdFrom < b.holdTo && b.holdFrom < a.holdTo;
 
@@ -160,7 +160,7 @@ function gather(s) {
     const slot = Object.keys(SLOTS).find((k) => g.from <= SLOTS[k].to) ?? 'deep';
     s.ideas.unshift(buildLamp(s, { who: 'wish', slot, broth: mood === 'yes' ? 'spicy' : 'mongol' }, {
       source: 'wish', role: '有人在問', seat: g.seat, places: g.seat === 'table' ? 1 : g.list.length,
-      whoName: `正在問的 ${plural(g.list.length)}`, wishIds: g.list.map((w) => w.id),
+      whoName: `正在詢問的 ${plural(g.list.length)}`, wishIds: g.list.map((w) => w.id),
       from: Math.max(g.from - 10, s.now), to: Math.min(g.to + 20, SHOP.lastArrive), sign,
       sub: g.seat === 'table' ? '四人桌一張，先到先坐' : '吧台也坐得舒服',
       why: g.list.map((w) => `${w.cond.first} 到、${w.cond.party ?? 1} 位${w.cond.spicy === 'no' ? '、不辣' : w.cond.spicy === 'yes' ? '、要辣' : w.cond.spicy === 'mixed' ? '、辣與不辣各半' : ''}`).join('；'),
@@ -199,12 +199,12 @@ function tick(s) {
 
 /* ── 對外的話 ─────────────────────────────────────── */
 export function outputs(l, s) {
-  const b = BROTHS[l.broth].name; const till = fmt(l.to); const seat = l.seat === 'bar' ? '吧台的位子' : '一張四人桌';
+  const b = BROTHS[l.broth].name; const till = fmt(l.to); const seat = l.seat === 'bar' ? '吧台的位子' : '一張四人桌'; const place = l.seat === 'bar' ? '吧台' : '四人桌';
   const hook = l.call || `${l.sign.join('，')}。${l.sub}。`;
   const parts = {
-    line: `${hook}\n${fmt(l.from)}–${till} 替你留${seat}。\n回我「幾點到、幾個人」，我就留。`,
+    line: `${hook}\n${fmt(l.from)}–${till} 開放${place}留位。\n回覆「幾點到、幾個人」，有位子就替你保留。`,
     story: `${l.sign.join('\n')}\n${b}・${seat}\n${fmt(l.from)}–${till}`,
-    google: `今晚 ${fmt(l.from)}–${till} 還留著${seat}。${hook}營業到 ${fmt(s.close)}，${SHOP.address}。`,
+    google: `今晚 ${fmt(l.from)}–${till} 開放${place}留位。${hook}營業到 ${fmt(s.close)}，${SHOP.address}。`,
   };
   for (const k of Object.keys(parts)) { const c = checkCopy(parts[k]); if (!c.ok) parts[k] = c.fixed; }
   return parts;
@@ -217,7 +217,7 @@ export function guard(copy, l) {
   if ([...(copy.sub ?? '')].length > 18 || [...(copy.call ?? '')].length > 70) return { ok: false, why: '太長' };
   if (!checkCopy(text).ok) return { ok: false, why: '有療效或誇大字眼' };
   if (/折|免費|(?<!外)送|贈|優惠|特價|買一/.test(text)) return { ok: false, why: '自己加了優惠' };
-  const allowed = new Set([280, 30, 12, 4, 2, 1, 17, l.from, l.to, SHOP.close].flatMap((n) => (n > 1000 ? [fmt(n), ...fmt(n).split(':')] : [String(n)])).map((x) => x.replace(/^0(?=\d)/, '')));
+  const allowed = new Set([280, 30, 12, 5, 4, 3, 2, 1, 17, l.from, l.to, SHOP.close].flatMap((n) => (n > 1000 ? [fmt(n), ...fmt(n).split(':')] : [String(n)])).map((x) => x.replace(/^0(?=\d)/, '')));
   const nums = text.match(/\d{1,2}:\d{2}|\d+/g) ?? [];
   if (nums.some((n) => !allowed.has(n.replace(/^0(?=\d)/, '')))) return { ok: false, why: '出現查無來源的數字' };
   return { ok: true };
@@ -228,10 +228,10 @@ export function doorPanels(s) {
   if (s.now >= s.close) return [{ kind: 'off', big: ['今晚收了', '明天見'], small: '17:00 再開，週三公休' }];
   const base = { kind: 'base', big: ['藥膳火鍋', '一人一鍋'], small: `280 元起，開到 ${fmt(s.close)}` };
   if (s.now < SHOP.open) return [{ ...base, small: '17:00 開門' }];
-  if (!Object.values(s.broths).some((n) => n >= 0.5)) return [{ kind: 'off', big: ['今天的湯', '賣完了'], small: '明天 17:00 再熬' }];
+  if (!Object.values(s.broths).some((n) => n >= 0.5)) return [{ kind: 'off', big: ['今天的湯', '賣完了'], small: '下次營業 17:00 供應' }];
   const lit = s.lamps.filter((l) => l.status === 'lit').map((l) => ({
     kind: 'lamp', id: l.id, big: l.sign,
-    small: s.full ? '現在坐滿了，掃碼先許燈' : active(l, s) >= l.places ? '這盞有人了，其他位子照常坐' : `${l.sub}`,
+    small: s.full ? '目前客滿，請稍候' : active(l, s) >= l.places ? '本時段留位已滿，現場請洽店家' : `${l.sub}`,
     foot: `${fmt(l.from)}–${fmt(l.to)}`,
   }));
   const soup = Object.entries(s.broths).filter(([, n]) => s.brothOk && n >= 0.5 && n <= 2).map(([b, n]) => ({ kind: 'soup', broth: b, big: [BROTHS[b].name, `剩${n < 1 ? '半' : ` ${Math.floor(n)} `}鍋`], small: BROTHS[b].taste }));
@@ -311,11 +311,11 @@ export function reduce(prev, a) {
       if (w.key && s.wishes.some((x) => x.key === w.key)) break; // 連按或重送
       s.wishes.push(w);
       const m = matchLamp(s, w.cond);
-      if (m.lamp) issue(s, w, m); else { w.why = m.why; if (m.why === 'later') w.status = 'later'; else if (['closed', 'time', 'early', 'late', 'soup', 'big'].includes(m.why)) w.status = 'no'; else say(s, `有人許燈：${w.cond.first} 到、${w.cond.party ?? 1} 位`, 'wish'); }
+      if (m.lamp) issue(s, w, m); else { w.why = m.why; if (m.why === 'later') w.status = 'later'; else if (['closed', 'time', 'early', 'late', 'soup', 'big'].includes(m.why)) w.status = 'no'; else say(s, `有人詢問：${w.cond.first} 到、${w.cond.party ?? 1} 位`, 'wish'); }
       gather(s); break;
     }
     case 'arrive': {
-      const x = s.slips.find((y) => (a.id ? y.id === a.id : y.code === a.code) && y.status === 'coming'); if (!x || !s.open || s.report) { s.warn = '這張燈籤已經失效。'; break; }
+      const x = s.slips.find((y) => (a.id ? y.id === a.id : y.code === a.code) && y.status === 'coming'); if (!x || !s.open || s.report) { s.warn = '這個暗號已經失效。'; break; }
       x.status = 'here'; x.hereAt = s.now; settle(s, x, s.now); const l = s.lamps.find((y) => y.id === x.lampId); if (l) l.arrived += 1; say(s, `${x.code} 到了`, 'here'); break;
     }
     case 'knock': { const x = s.slips.find((y) => y.id === a.id && y.status === 'coming'); if (x && !x.knock) { x.knock = s.now; say(s, `${x.code} 說到門口了`, 'fish'); } break; } // 客人自己說的,等老闆看到人才算到店
@@ -330,7 +330,7 @@ export function reduce(prev, a) {
       if (s.broths[a.broth] < 0.5) for (const l of [...s.lamps, ...s.ideas]) if (l.status !== 'off' && l.broth === a.broth) { const alt = ['mongol', 'herbal', 'spicy'].find((b) => s.broths[b] >= 1); if (alt) l.broth = alt; else if (l.status === 'lit') { l.status = 'off'; l.offWhy = '湯賣完'; } }
       say(s, s.broths[a.broth] >= 0.5 ? `${BROTHS[a.broth].name}剩 ${Math.floor(s.broths[a.broth])} 鍋` : `${BROTHS[a.broth].name}賣完，燈牌已經換字`, 'soup'); break;
     }
-    case 'full': s.full = !!a.full; say(s, s.full ? '店裡坐滿，先不發新的燈籤' : '有位子了，繼續發燈籤', 'seat'); if (!s.full) retry(s); gather(s); break;
+    case 'full': s.full = !!a.full; say(s, s.full ? '店裡坐滿，暫停留位' : '有位子了，恢復留位', 'seat'); if (!s.full) retry(s); gather(s); break;
     case 'closed': revoke(s, '今天臨時休息'); s.open = false; s.closedWhy = a.why ?? '臨時休息'; for (const l of s.lamps) if (l.status === 'lit') { l.status = 'off'; l.offWhy = '今天不開'; } s.ideas = []; say(s, '今天不開，燈牌已經換字', 'seat'); break;
     case 'early': { const t = toMin(a.at); if (t && t > s.now) { s.close = t; for (const l of [...s.lamps, ...s.ideas]) l.to = Math.min(l.to, lastCall(s)); revoke(s, `今晚提早到 ${fmt(t)} 打烊`, (x) => x.at <= lastCall(s)); say(s, `今晚提早到 ${fmt(t)} 打烊`, 'seat'); tick(s); } break; }
     case 'note': s.notes.unshift({ id: uid(s, 'N'), date: s.date, t: s.now, text: a.text, kind: a.kind ?? 'note', cost: a.cost ?? null }); say(s, a.kind === 'purchase' ? `記下進貨：${a.text}` : `記下：${a.text}`, 'note'); break;

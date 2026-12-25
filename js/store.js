@@ -38,7 +38,7 @@ export class ServerStore extends Base {
   fail(x) { if (this.offline !== x) { this.offline = x; this.emit(); } }
   async pull() { const r = await fetch(`./api/state?${this.key()}`, { headers: { 'x-pin': this.pin } }); if (r.ok) { const j = await r.json(); this.boss = j.boss; this.state = j.state; this.emit(); } }
   async post(path, body) {
-    const r = await fetch(`./api/${path}`, { method: 'POST', signal: AbortSignal.timeout(25000), headers: { 'content-type': 'application/json', 'x-pin': this.pin }, body: JSON.stringify(body) }).catch(() => { throw new Error('連線斷了，這個動作還沒送出。'); });
+    const r = await fetch(`./api/${path}`, { method: 'POST', signal: AbortSignal.timeout(25000), headers: { 'content-type': 'application/json', 'x-pin': this.pin }, body: JSON.stringify(body) }).catch(() => { throw new Error('連線中斷，尚未送出。'); });
     const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.error || '連不上店裡的系統'), { status: r.status }); return j;
   }
   async login(pin) { this.pin = pin; const j = await this.post('login', {}); if (j.ok) { try { localStorage.setItem('liudeng-pin', pin); } catch { /* 下次再輸入 */ } await this.pull(); } return j.ok; }
